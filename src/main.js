@@ -104,6 +104,7 @@ function onLetter(ev) {
   if (!thread) {
     const sent = state.sent.find((s) => s.id === letter.plane);
     if (!sent) return void save(); // not an answer to anything I threw
+    if (Object.values(state.threads).filter((t) => t.plane === sent.id).length >= sky.MAX_ANSWERS) return void save();
     thread = { plane: sent.id, peer: ev.pubkey, planeText: sent.text, mine: true, unread: 0, messages: [] };
   }
   if (!sky.accepts(thread)) return void save();

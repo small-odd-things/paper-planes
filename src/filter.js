@@ -134,7 +134,7 @@ const LINK = [
 
 const APPS = '(?:whats ?app|telegram|insta(?:gram)?|snap(?:chat)?|discord|kik|signal|onlyfans|skype|wechat|facebook|fb|tiktok|twitter)';
 const CONTACT = [
-  /\S+@\S+\.\S+/,
+  /[^\s@]@[^\s@.]+\.[^\s@]/,
   /(^|\s)@[a-z0-9_.]{3,}/,
   /(?:\p{Nd}[\s().+-]*){9,}/u,
   new RegExp(`\\b(?:my|on|ur|your) ${APPS}\\b`),
@@ -149,6 +149,9 @@ const SPAM = [
 
 const no = (reason) => ({ ok: false, reason });
 
+// Every visitor runs this on text written by strangers, so it has to be fast on
+// any input. Patterns must not let the same character match in two ways inside a
+// repeat; test/filter.test.mjs tries to slow it down.
 export function check(input, mode = 'plane') {
   const text = sanitize(input);
   if (!/[\p{L}\p{N}\p{Extended_Pictographic}\p{RI}]/u.test(text)) return no('empty');
@@ -164,8 +167,8 @@ export function check(input, mode = 'plane') {
   const raw = folded.split(/\s+/);
   const words = [...raw, ...raw.flatMap((w) => w.split(/[^\p{L}\p{M}\p{N}@$!*']+/u))].filter(Boolean);
   // "f u c k", "f.u.c.k": join runs of single letters
-  for (const run of folded.match(/(?<![\p{L}\p{N}])(?:[\p{L}\p{N}*][\s._\-*]+){2,}[\p{L}\p{N}](?![\p{L}\p{N}])/gu) ?? []) {
-    words.push(run.replace(/[\s._\-]+/g, ''));
+  for (const run of folded.match(/(?<![\p{L}\p{N}])(?:[\p{L}\p{N}][\s._\-*]+){2,}[\p{L}\p{N}](?![\p{L}\p{N}])/gu) ?? []) {
+    words.push(run.replace(/[\s._\-*]+/g, ''));
   }
 
   let crude = false;

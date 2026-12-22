@@ -128,8 +128,12 @@ const scenarios = {
     await until(() => cara.isVisible('#badge'), 'good answer arrives');
     await send(7802, await sky.makeLetter(good, cara.me, mine.id, 'second'));
     await cara.waitForTimeout(800);
+    // Bots with throwaway keys can't bury a real answer.
+    for (let i = 0; i < 6; i++) await send(7802, await sky.makeLetter(generateSecretKey(), cara.me, mine.id, `bot ${i}`));
+    await cara.waitForTimeout(800);
+    assert.equal(await cara.evaluate((id) => Object.values(JSON.parse(localStorage['paper-planes']).threads).filter((t) => t.plane === id).length, mine.id), sky.MAX_ANSWERS);
     const { threads } = await cara.evaluate(() => JSON.parse(localStorage['paper-planes']));
-    assert.deepEqual(Object.values(threads).map((t) => t.messages.map((m) => m.text)), [['Sorry, here now'], ['first']]);
+    assert.deepEqual(Object.values(threads).map((t) => t.messages.map((m) => m.text)), [['Sorry, here now'], ['first'], ['bot 0'], ['bot 1']]);
     assert.ok(await dev.isHidden('#landed'), 'an opened plane lands on nobody else');
     relay.close();
   },

@@ -117,4 +117,7 @@ export function pickPlane({ planes, landings, me, seen, blocked, random = Math.r
 
 const count = (thread, from) => thread.messages.filter((m) => m.from === from).length;
 export const canWrite = (thread) => thread.mine || count(thread, 'me') === 0 || count(thread, 'them') > 0;
+// A plane has one reader, or a couple if they opened it at the same moment. More
+// answers than that are bots.
+export const MAX_ANSWERS = 3;
 export const accepts = (thread) => count(thread, 'me') > 0 || (thread.mine && count(thread, 'them') === 0);

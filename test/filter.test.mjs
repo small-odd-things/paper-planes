@@ -19,7 +19,7 @@ test('kind messages fly', () => {
 
 test('abuse is grounded', () => {
   for (const t of [
-    'fuck you', 'FUUUUCK off', 'f u c k you', 'f.u.c.k', 'f*ck', 'f**k you', 'fück', 'sh!thead b1tch', 'b!tch', 'b**ch',
+    'fuck you', 'FUUUUCK off', 'f u c k you', 'f.u.c.k', 'f*u*c*k', 'f * u * c * k', 'f*ck', 'f**k you', 'fück', 'sh!thead b1tch', 'b!tch', 'b**ch',
     'fuсk you' /* Cyrillic с */, 'you are ugly', 'You’re such a loser', 'ur so pathetic', 'u r worthless', 'you stupid idiot',
     'kill yourself', 'kys', 'KYS!!', 'go die', 'I hope you die', 'nobody likes you', 'I hate you', 'I will kill you',
     'send nudes', 'you are a waste of space', 'tu chutiya hai', 'मादरचोद', '🖕', 'you\u200b are\u200b ugly', 'fu\u200bck',
@@ -43,6 +43,24 @@ test('links, contacts and spam', () => {
 test('distress points to help', () => {
   assert.equal(reason('I want to die'), 'care');
   assert.equal(reason('i don’t want to live anymore', 'reply'), 'care');
+});
+
+test('no message can freeze the page', () => {
+  const bits = ['you are ', 'so ', 'very ', 'f*', 'a* b* ', '*', 'fat ', '1!1!', '@', '. ', '.', 'u r ', 'kill ', 'aa', '** ', 'a ', 'x.y ', '9 ', '-', '9-', '( ', 'http', 'my ', 'a_', 'dot '];
+  let seed = 7;
+  const r = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const texts = bits.flatMap((a) => bits.map((b) => (a + b).repeat(140).slice(0, 280)));
+  for (let i = 0; i < 3000; i++) {
+    const pool = [0, 0, 0].map(() => bits[r(bits.length)]);
+    let s = '';
+    while (s.length < 280) s += pool[r(3)];
+    texts.push(s.slice(0, 280));
+  }
+  for (const t of texts) {
+    const start = performance.now();
+    check(t); check(t, 'reply');
+    assert.ok(performance.now() - start < 150, `${(performance.now() - start).toFixed(0)}ms: ${t.slice(0, 50)}`);
+  }
 });
 
 test('shape', () => {

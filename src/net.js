@@ -15,7 +15,7 @@ export class Network {
     this.accept = accept;
     this.onStatus = onStatus;
     this.subs = new Map();
-    this.known = new Set();
+    this.known = new Map(); // id -> the event whose signature was checked
     this.queue = [];
     this.nextId = 1;
     this.relays = urls.map((url) => ({ url, ws: null, open: false, wait: 1000, oks: new Map() }));
@@ -100,8 +100,10 @@ export class Network {
     if (!this.accept(ev)) return;
     if (!this.known.has(ev.id)) {
       if (!verifyEvent(ev)) return;
-      this.known.add(ev.id);
+      this.known.set(ev.id, ev);
     }
+    // Always use the checked copy: a relay could resend a good id with other words.
+    ev = this.known.get(ev.id);
     // Keyed on id + sub, so each subscriber hears about an event once.
     if (sub.heard.has(ev.id)) return;
     sub.heard.add(ev.id);
