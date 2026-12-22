@@ -5,7 +5,7 @@ export function startRelay(port = 7777) {
   const events = [];
   const wss = new WebSocketServer({ port });
   const matches = (f, e) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.ids || f.ids.includes(e.id))
-    && (!f.authors || f.authors.includes(e.pubkey)) && (!f.since || e.created_at >= f.since)
+    && (!f.authors || f.authors.includes(e.pubkey)) && (!f.since || e.created_at >= f.since) && (!f.until || e.created_at <= f.until)
     && Object.keys(f).filter((k) => k[0] === '#').every((k) => e.tags.some((t) => t[0] === k[1] && f[k].includes(t[1])));
   wss.on('connection', (ws) => {
     ws.subs = new Map();

@@ -13,8 +13,12 @@ const DAY = 86400;
 export const PLANE_LIFE = 7 * DAY;
 export const LETTER_LIFE = 30 * DAY;
 
-// Proof of work: a second of CPU for one person, expensive for a spam bot.
-export const WORK = { [PLANE]: 14, [LANDING]: 8, [LETTER]: 12 };
+// Proof of work: a few seconds of computing for one person, but it adds up for
+// anyone trying to fill the sky with junk or mark every plane as opened.
+export const WORK = { [PLANE]: 16, [LANDING]: 16, [LETTER]: 14 };
+
+// Openings by one key that count within a plane's lifetime. Beyond this it's a bot.
+export const MAX_OPENED = 100;
 
 export const now = () => Math.floor(Date.now() / 1000);
 export const tag = (ev, name) => ev.tags.find((t) => t[0] === name)?.[1];
@@ -31,9 +35,11 @@ export function zeroBits(bytes) {
 const fromHex = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
 export const hasWork = (ev) => zeroBits(fromHex(ev.id)) >= WORK[ev.kind];
 
-const pause = () => new Promise((r) => setTimeout(r));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function mine(sk, kind, content, tags) {
+// While pace.gentle is true, most of each frame is left free for animation. It can
+// be switched off midway, when the result is needed at once.
+async function mine(sk, kind, content, tags, pace = {}) {
   const pubkey = getPublicKey(sk);
   const created_at = now();
   const bits = WORK[kind];
@@ -48,7 +54,7 @@ async function mine(sk, kind, content, tags) {
     if (zeroBits(sha256(enc.encode(head + n + tail))) >= bits) {
       return finalizeEvent({ kind, created_at, tags: build(String(n)), content }, sk);
     }
-    if (n % 64 === 0 && Date.now() - slice > 10) { await pause(); slice = Date.now(); }
+    if (n % 64 === 0 && Date.now() - slice > (pace.gentle ? 3 : 10)) { await pause(pace.gentle ? 12 : 0); slice = Date.now(); }
   }
 }
 
@@ -57,8 +63,8 @@ const expires = (life) => ['expiration', String(now() + life)];
 export const makePlane = (sk, text) =>
   mine(sk, PLANE, sanitize(text), [['t', TOPIC], expires(PLANE_LIFE)]);
 
-export const makeLanding = (sk, plane) =>
-  mine(sk, LANDING, 'opened', [['t', TOPIC], ['e', plane.id], ['p', plane.pubkey], expires(PLANE_LIFE)]);
+export const makeLanding = (sk, plane, pace) =>
+  mine(sk, LANDING, 'opened', [['t', TOPIC], ['e', plane.id], ['p', plane.pubkey], expires(PLANE_LIFE)], pace);
 
 export function makeLetter(sk, to, planeId, text) {
   const key = nip44.getConversationKey(sk, to);

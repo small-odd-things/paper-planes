@@ -27,6 +27,24 @@ test('abuse is grounded', () => {
   ]) assert.equal(reason(t), 'abuse', t);
 });
 
+test('quiet cruelty, other languages and split words', () => {
+  for (const t of ['everyone would be happier without you', 'The world is better off without you', 'you deserve every bad thing', 'You don’t deserve love',
+    'nobody would even notice', 'nobody would care if you left', 'you will never be good enough', 'You ruin everything', 'you should disappear', 'you are ug ly', 'you are u g l y',
+    'du bist hässlich und wertlos', 'eres tan estúpido', 'Tu es moche', 't’es trop nulle', 'você é burro', 'sei stupida', 'tum bahut bekar ho', 'तुम बेवकूफ हो', 'ты тупой', 'убей себя', 'сука', 'Arschloch', 'mátate'])
+    assert.equal(reason(t), 'abuse', t);
+  for (const t of ['you deserve every good thing', 'The world is better with you in it', 'Don’t give up', 'Everyone would be lucky to know you', 'You will never be alone in this',
+    'If you feel like everyone would be happier without you, that is the tiredness talking', 'You don’t have to be good enough today', 'Life is better when you are around', 'You will always be a good friend',
+    'Du bist wunderbar', 'Eres una persona increíble', 'Tu es si belle', 'Você é incrível', 'Sei bellissima', 'Tum bahut achhe ho', 'तुम बहुत अच्छे हो', 'Ты молодец, всё получится', 'أنت رائع',
+    'You are useful', 'My pen is blue', 'Nothing is ruined', 'Where you live, I hope the sun is out', 'Your name is safe in my heart', 'A picture of the sea', 'You just matter', 'No one can take today from you', 'Meet the morning slowly', 'Please disappear into a good book tonight',
+    'You deserve nothing less than love', 'No one will notice the mistake you keep thinking about'])
+    assert.equal(reason(t), null, t);
+});
+
+test('fishing for personal details', () => {
+  for (const t of ['how old are you?', 'Where do you live', 'what’s your real name', 'which school do you go to', 'are you a girl', 'send me a selfie', 'can we meet in person', 'tum kahan rehte ho'])
+    for (const mode of ['plane', 'reply']) assert.equal(reason(t, mode), 'personal', t);
+});
+
 test('swearing is only for open conversations', () => {
   assert.equal(reason('holy shit, that is lovely'), 'crude');
   assert.equal(reason('holy shit, that is lovely', 'reply'), null);

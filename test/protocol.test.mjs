@@ -14,7 +14,7 @@ test('planes carry valid signatures and work', async () => {
 
 test('only the recipient can open a letter', async () => {
   const ev = await p.makeLetter(a, getPublicKey(b), 'plane1', 'hi 🌙');
-  assert.ok(!ev.content.includes('hi'));
+  assert.ok(!ev.content.includes('hi 🌙') && !ev.content.includes('plane1'));
   assert.deepEqual(p.openLetter(b, ev), { plane: 'plane1', text: 'hi 🌙' });
   assert.equal(p.openLetter(c, ev), null);
 });

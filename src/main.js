@@ -47,7 +47,8 @@ function toast(text) {
 // ---- What we know about the sky -----------------------------------------------
 
 const planes = new Map();    // id -> plane event
-const landings = new Map();  // plane id -> Map(pubkey -> latest landing)
+const landings = new Map();  // plane id -> Map(pubkey -> landing)
+const opened = new Map();    // pubkey -> Set of plane ids they opened
 let slow = false;
 let launching = null;        // my plane, until its throw has played out
 
@@ -75,6 +76,9 @@ function onPlane(ev) {
 function onLanding(ev) {
   const id = sky.tag(ev, 'e');
   if (!id || ev.pubkey === (planes.get(id)?.pubkey ?? null)) return;
+  const theirs = opened.get(ev.pubkey) ?? new Set();
+  if (!theirs.has(id) && theirs.size >= sky.MAX_OPENED) return;
+  opened.set(ev.pubkey, theirs.add(id));
   if (!landings.has(id)) landings.set(id, new Map());
   landings.get(id).set(ev.pubkey, ev);
   const mine = state.sent.find((s) => s.id === id);
@@ -233,7 +237,9 @@ async function arrive() {
     (await net.query({ kinds: [sky.LANDING], '#e': [ev.id] })).forEach(onLanding);
     visit = null;
     if (sky.isHeld(landings.get(ev.id))) return schedule(500);
-    next = { kind: 'plane', ev };
+    // Prepared during the flight, so it can be announced the moment it's opened.
+    const pace = { gentle: true };
+    next = { kind: 'plane', ev, pace, landing: sky.makeLanding(sk, ev, pace) };
   }
   if (next.kind === 'letter' && !state.threads[next.key]?.unread) return schedule(500);
   visit = next;
@@ -274,12 +280,13 @@ $('landed').onclick = async () => {
   $('read-text').focus();
   if (welcome) { state.welcomed = true; save(); return; }
   // Kept from the moment it's opened, so closing the page doesn't lose it.
-  const { ev } = visit;
+  const { ev, landing, pace } = visit;
+  pace.gentle = false;
   state.seen[ev.id] = sky.now();
   state.threads[keyOf(ev.id, ev.pubkey)] = { plane: ev.id, peer: ev.pubkey, planeText: sanitize(ev.content), mine: false, unread: 0, at: sky.now(), messages: [] };
   save();
   refreshLetters();
-  net.publish(await sky.makeLanding(sk, ev));
+  net.publish(await landing);
 };
 
 // Closing without answering keeps the plane in Letters.
@@ -433,6 +440,12 @@ $('start').onclick = async () => {
 
 const since = (life) => sky.now() - life;
 net.subscribe({ kinds: [sky.PLANE], '#t': [sky.TOPIC], since: since(sky.PLANE_LIFE), limit: 200 }, onPlane, showSky);
+// Relays only return the newest few hundred, so ask day by day: a burst of junk
+// today can't push out everything thrown earlier in the week.
+for (let day = 1; day < 7; day++) {
+  const stop = net.subscribe({ kinds: [sky.PLANE], '#t': [sky.TOPIC], since: since((day + 1) * 86400), until: since(day * 86400), limit: 100 }, onPlane);
+  setTimeout(stop, 25000);
+}
 net.subscribe({ kinds: [sky.LANDING], '#t': [sky.TOPIC], since: since(sky.PLANE_LIFE), limit: 400 }, onLanding);
 net.subscribe({ kinds: [sky.LANDING], '#p': [me], since: since(sky.PLANE_LIFE), limit: 200 }, onLanding);
 net.subscribe({ kinds: [sky.LETTER], '#p': [me], since: since(sky.LETTER_LIFE), limit: 300 }, onLetter);

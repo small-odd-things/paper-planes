@@ -23,14 +23,16 @@ Messages travel over [Nostr](https://nostr.com), using public relays run by othe
 - Planes only land while the site is open. Unopened planes wait up to 7 days, and replies wait up to 30.
 - Whoever answers a plane gets one letter. The conversation opens when the thrower writes back.
 - A random *author* is picked before a random plane, so flooding doesn't improve anyone's odds.
-- Every event needs a little proof of work, which slows spam.
+- Every event needs some proof of work, and openings by one key stop counting after 100, which makes spam and sabotage slower but not impossible.
+- Planes are fetched day by day, so a burst of junk can't push out the rest of the week.
 - Keys and letters are stored only in the visitor's browser.
 
 ## The filter
 
 `src/filter.js` has the word lists and rules. It runs again on the reader's side, where a sender can't switch it off.
-It covers English and some Hindi/Hinglish, and catches common disguises (`f u c k`, `b1tch`, look-alike letters).
-It also stops links, phone numbers, handles and emails. It is a word filter: it misses subtle cruelty and other languages,
+It covers English best, with basic lists for Hindi/Hinglish, Spanish, French, German, Portuguese, Italian, Russian and a few others.
+It also stops questions that fish for personal details. It catches common disguises (`f u c k`, `b1tch`, look-alike letters).
+It also stops links, phone numbers, handles and emails. It is a word filter: it misses plenty,
 and sometimes stops an innocent message.
 
 ## The flight
@@ -47,6 +49,9 @@ Visitors who prefer reduced motion get a still globe and a short glide.
 - Two people can occasionally open the same plane at the same moment.
 - Nobody can remove a message or ban a person for everyone. Blocking works per reader, and a new key gets around it.
 - The 18+ check is only a button.
+- Browsers share storage between all pages on one address. If you host other projects on the same `github.io` address,
+  their code can read a visitor's key and letters. Give each project its own domain, or host only code you trust.
+- This is not full anonymity. Relays and the web host can see internet addresses, and one person's planes share a key.
 
 ## Develop
 
