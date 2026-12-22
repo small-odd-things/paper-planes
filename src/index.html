@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%SCRIPT_HASH%'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src wss: ws://localhost:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Write something kind, fold it, throw it. It lands on a stranger’s balcony.">
+<title>Paper Planes</title>
+<style>%STYLE%</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<header>
+  <div>
+    <h1>Paper Planes</h1>
+    <p id="sky" role="status">Looking at the sky…</p>
+  </div>
+  <nav>
+    <button id="open-letters" class="quiet">Letters<span id="badge" hidden></span></button>
+    <button id="open-about" class="quiet">How it works</button>
+  </nav>
+</header>
+
+<button id="landed" hidden><span></span></button>
+
+<footer><button id="open-write" class="paper-button">Write a plane</button></footer>
+<div id="trip" hidden><p role="status"></p><button id="skip" class="quiet">Skip</button></div>
+<p id="toast" role="status" aria-live="polite"></p>
+
+<dialog id="intro" class="sheet" aria-labelledby="intro-title">
+  <h2 id="intro-title">Someone out there could use a kind word.</h2>
+  <p>Write one, fold it, and throw it off your balcony. It lands on a stranger’s. Now and then, one lands on yours.</p>
+  <ul>
+    <li>Strangers wrote these. The filter catches a lot, not everything.</li>
+    <li>Anyone can read a plane while it’s in the air. Replies are encrypted.</li>
+    <li>Leave out your name, number and address.</li>
+  </ul>
+  <div class="row"><button id="start" class="ink">I’m 18 or older, step outside</button></div>
+</dialog>
+
+<dialog id="write" class="sheet" aria-labelledby="write-title">
+  <form>
+    <h2 id="write-title">To whoever finds this</h2>
+    <textarea id="plane-text" class="hand" rows="6" dir="auto" aria-label="Your message" placeholder="Something you’d like to hear today" autofocus></textarea>
+    <p class="note" role="alert"></p>
+    <div class="row"><button class="ink">Fold and throw</button><button type="button" class="plain" data-close>Not now</button><span class="left"></span></div>
+  </form>
+</dialog>
+
+<dialog id="read" class="sheet" aria-labelledby="read-title">
+  <h2 id="read-title">From a stranger</h2>
+  <p id="read-text" class="hand" dir="auto" tabindex="-1"></p>
+  <div class="row" id="read-actions">
+    <button id="reply-open" class="ink">Write back</button>
+    <button id="let-go" class="plain">Let it fly on</button>
+    <button id="read-block" class="plain faint">Block</button>
+  </div>
+  <form id="reply" hidden>
+    <textarea class="hand" rows="4" dir="auto" aria-label="Your reply" placeholder="Write back"></textarea>
+    <p class="note" role="alert"></p>
+    <div class="row"><button class="ink">Send reply</button><button type="button" class="plain" id="reply-cancel">Back</button><span class="left"></span></div>
+  </form>
+</dialog>
+
+<dialog id="letters" class="sheet tall" aria-labelledby="letters-title">
+  <section id="list">
+    <h2 id="letters-title">Letters</h2>
+    <div id="threads"></div>
+    <h3>Planes you’ve thrown</h3>
+    <div id="sent"></div>
+    <div class="row"><button class="plain" data-close>Close</button></div>
+  </section>
+  <section id="thread" hidden>
+    <div class="row top"><button class="plain" id="thread-back">All letters</button><button class="plain faint" id="thread-block">Block</button><button class="plain" data-close>Close</button></div>
+    <div id="messages" aria-live="polite"></div>
+    <p id="thread-wait" class="small"></p>
+    <form id="thread-form">
+      <textarea class="hand" rows="2" dir="auto" aria-label="Your letter" placeholder="Write back"></textarea>
+      <p class="note" role="alert"></p>
+      <div class="row"><button class="ink">Send</button><span class="left"></span></div>
+    </form>
+  </section>
+</dialog>
+
+<dialog id="about" class="sheet" aria-labelledby="about-title">
+  <h2 id="about-title">How it works</h2>
+  <p>A plane stays in the air for up to seven days, until someone opens it. If they let it go, it flies on to someone else.</p>
+  <p>If they write back, you get one letter. The conversation opens only if you answer it.</p>
+  <p>There’s no account and no company server. Planes travel over Nostr, a public network of relays run by volunteers. Anyone can read a plane, and who writes to whom is visible there as anonymous keys. What the letters say is encrypted.</p>
+  <p>The route you see across the Earth is make-believe. The site doesn’t know where anyone is, and never asks.</p>
+  <p>Your letters and key live only in this browser. Clear its data and they’re gone.</p>
+  <p>Blocking hides someone from you for good. Nobody moderates the sky, so if a message scares you, block it and tell someone you trust.</p>
+  <div class="row"><button class="ink" data-close>Back to the balcony</button><button id="erase" class="plain faint">Erase everything here</button></div>
+</dialog>
+
+<script type="module">%SCRIPT%</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "paper-planes",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/filter.test.mjs test/protocol.test.mjs",
+    "e2e": "node test/e2e.mjs",
+    "relay": "node dev/relay.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/kalam": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1",
+    "@noble/hashes": "^2.5.1",
+    "d3-geo": "^3.1.2",
+    "esbuild": "^0.28.2",
+    "nostr-tools": "^2.26.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "ws": "^8.23.4"
+  }
+}
