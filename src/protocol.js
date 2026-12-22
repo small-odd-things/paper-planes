@@ -6,7 +6,7 @@ import { check, sanitize } from './filter.js';
 
 export const TOPIC = 'paper-planes-v1';
 export const PLANE = 4781;    // public message, in the air until someone opens it
-export const LANDING = 4782;  // "I opened this plane" / "I let it fly on"
+export const LANDING = 4782;  // "I opened this plane"
 export const LETTER = 4783;   // encrypted reply between two people
 
 const DAY = 86400;
@@ -57,8 +57,8 @@ const expires = (life) => ['expiration', String(now() + life)];
 export const makePlane = (sk, text) =>
   mine(sk, PLANE, sanitize(text), [['t', TOPIC], expires(PLANE_LIFE)]);
 
-export const makeLanding = (sk, plane, status) =>
-  mine(sk, LANDING, status, [['t', TOPIC], ['e', plane.id], ['p', plane.pubkey], expires(PLANE_LIFE)]);
+export const makeLanding = (sk, plane) =>
+  mine(sk, LANDING, 'opened', [['t', TOPIC], ['e', plane.id], ['p', plane.pubkey], expires(PLANE_LIFE)]);
 
 export function makeLetter(sk, to, planeId, text) {
   const key = nip44.getConversationKey(sk, to);
@@ -85,9 +85,9 @@ export function plausible(ev) {
   return age > -600 && age < LIFE[ev.kind] && hasWork(ev);
 }
 
-// Who has a plane right now. landings: Map of pubkey -> latest landing event.
-export const isHeld = (landings) =>
-  !!landings && [...landings.values()].some((l) => l.content !== 'released');
+// One plane, one reader: once somebody opens it, it never flies again.
+// landings: Map of pubkey -> landing event.
+export const isHeld = (landings) => !!landings?.size;
 
 const squash = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}\p{S}]+/gu, '');
 
@@ -112,8 +112,9 @@ export function pickPlane({ planes, landings, me, seen, blocked, random = Math.r
 // ---- Conversations -----------------------------------------------------------
 // A thread is { plane, peer, planeText, mine, messages: [{ id, from, text, at }] }.
 // `mine` means I threw the plane. Whoever answers a plane gets one letter; the
-// conversation only opens once the thrower writes back.
+// conversation only opens once the thrower writes back. An opened plane that
+// hasn't been answered is a thread with no messages, and nobody can write into it.
 
 const count = (thread, from) => thread.messages.filter((m) => m.from === from).length;
 export const canWrite = (thread) => thread.mine || count(thread, 'me') === 0 || count(thread, 'them') > 0;
-export const accepts = (thread) => !thread.mine || count(thread, 'me') > 0 || count(thread, 'them') === 0;
+export const accepts = (thread) => count(thread, 'me') > 0 || (thread.mine && count(thread, 'them') === 0);

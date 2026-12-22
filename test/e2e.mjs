@@ -97,7 +97,6 @@ const scenarios = {
     await until(() => cara.evaluate(() => document.querySelector('#sky').textContent.includes('empty')), 'bad planes are not counted');
     await cara.waitForTimeout(13500); // longer than the first wait plus a whole flight
     assert.ok(await cara.isHidden('#landed'), 'bad planes never land');
-    // Letting go puts a plane back in the air; meanwhile nobody else gets it.
     await send(7802, await sky.makePlane(good, 'Be gentle with yourself <img src=x onerror=alert(1)>'));
     await cara.click('#landed', { timeout: 25000 });
     assert.equal(await cara.textContent('#read-text'), 'Be gentle with yourself <img src=x onerror=alert(1)>');
@@ -105,8 +104,19 @@ const scenarios = {
     await until(() => relay.events.some((e) => e.content === 'opened'), 'landing is announced');
     const dev = await person(7802);
     await until(() => dev.evaluate(() => document.querySelector('#sky').textContent.includes('empty')), 'held plane is off the board');
-    await cara.click('#let-go');
-    await dev.click('#landed', { timeout: 30000 });
+    // Not answering keeps it in Letters. It never flies again, and its sender can't barge in.
+    const plane = relay.events.find((e) => e.content.startsWith('Be gentle'));
+    await cara.click('#later');
+    await send(7802, await sky.makeLetter(good, cara.me, plane.id, 'why no answer?'));
+    await cara.click('#open-letters');
+    await cara.waitForSelector('#threads .item:has-text("Waiting for your reply")');
+    await cara.click('#threads .item');
+    assert.equal(await cara.locator('#messages > div').count(), 1);
+    await cara.fill('#thread textarea', 'Sorry, here now');
+    await cara.click('#thread .ink');
+    await until(() => relay.events.some((e) => e.kind === sky.LETTER && e.pubkey === cara.me), 'late answer sent');
+    await cara.waitForSelector('#thread-wait:has-text("on its way")');
+    await cara.keyboard.press('Escape');
     // An answer that opens with abuse, or answers nothing, is dropped.
     await throwPlane(cara, 'Go easy today');
     await until(() => relay.events.some((e) => e.content === 'Go easy today'), 'plane sent');
@@ -119,7 +129,8 @@ const scenarios = {
     await send(7802, await sky.makeLetter(good, cara.me, mine.id, 'second'));
     await cara.waitForTimeout(800);
     const { threads } = await cara.evaluate(() => JSON.parse(localStorage['paper-planes']));
-    assert.deepEqual(Object.values(threads).map((t) => t.messages.map((m) => m.text)), [['first']]);
+    assert.deepEqual(Object.values(threads).map((t) => t.messages.map((m) => m.text)), [['Sorry, here now'], ['first']]);
+    assert.ok(await dev.isHidden('#landed'), 'an opened plane lands on nobody else');
     relay.close();
   },
 
@@ -129,7 +140,7 @@ const scenarios = {
     await p.click('#landed', { timeout: 25000 });
     assert.match(await p.textContent('#read-title'), /came with the balcony/);
     assert.ok(await p.isHidden('#reply-open'));
-    await p.click('#let-go');
+    await p.click('#later');
     await throwPlane(p, 'Hello out there');
     await p.waitForSelector('#write .note:has-text("still here with you")');
     assert.equal(await p.inputValue('#plane-text'), 'Hello out there');
@@ -160,11 +171,33 @@ scenarios['the whole journey, unskipped'] = async () => {
   assert.ok(await finn.isHidden('#landed'), 'still gliding in');
   await finn.click('#landed', { timeout: 15000 });
   assert.equal(await finn.textContent('#read-text'), 'Look how small everything is from here');
-  // Escape skips.
-  await finn.click('#let-go');
-  await finn.waitForSelector('#trip:not([hidden])');
+  // A stray Escape keeps a half-written reply. During the trip, it skips.
+  await finn.click('#reply-open');
+  await finn.fill('#reply textarea', 'Tiny, and lovely');
+  await finn.keyboard.press('Escape');
+  assert.ok(await finn.isVisible('#reply textarea'));
+  await finn.click('#reply .ink');
+  await finn.waitForSelector('#trip:has-text("Your reply is on its way")');
   await finn.keyboard.press('Escape');
   await finn.waitForSelector('#trip', { state: 'hidden', timeout: 2500 });
+  relay.close();
+};
+
+scenarios['two people reach for one plane'] = async () => {
+  const relay = startRelay(7805);
+  await send(7805, await sky.makePlane(generateSecretKey(), 'Only one of you'));
+  const [gia, hal] = await Promise.all([person(7805), person(7805)]);
+  await Promise.all([gia, hal].map((p) => p.waitForSelector('#landed', { timeout: 25000 })));
+  await gia.click('#landed');
+  await until(() => relay.events.some((e) => e.kind === sky.LANDING), 'first reader announced');
+  await hal.waitForTimeout(500);
+  await hal.click('#landed');
+  await hal.waitForSelector('#toast:has-text("Someone else picked this one up")');
+  assert.ok(await hal.isHidden('#read'));
+  // Blocking removes it from Letters.
+  await gia.click('#read-block'); await gia.click('#read-block');
+  await gia.click('#open-letters');
+  await gia.waitForSelector('#threads :text("No letters yet")');
   relay.close();
 };
 

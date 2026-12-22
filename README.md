@@ -1,6 +1,6 @@
 # Paper Planes
 
-Write something kind, fold it, throw it. It lands on a stranger's balcony. They can write back or let it fly on.
+Write something kind, fold it, throw it. It lands on a stranger's balcony. They can write back, answer later, or block.
 
 The whole site is one file, `docs/index.html`. There is no server or database to run.
 
@@ -16,10 +16,11 @@ Messages travel over [Nostr](https://nostr.com), using public relays run by othe
 | Event | Kind | Contents |
 | --- | --- | --- |
 | Plane | 4781 | Public text, expires after 7 days |
-| Landing | 4782 | "I opened this" or "I let it go" |
+| Landing | 4782 | "I opened this" |
 | Letter | 4783 | Reply, encrypted with NIP-44, expires after 30 days |
 
-- A plane someone has opened stops being offered to others. Letting it go puts it back in the air. Blocking its sender does not.
+- One plane, one reader: once opened, a plane is never offered to anyone else. It stays in the reader's Letters until they answer or block.
+- Planes only land while the site is open. Unopened planes wait up to 7 days, and replies wait up to 30.
 - Whoever answers a plane gets one letter. The conversation opens when the thrower writes back.
 - A random *author* is picked before a random plane, so flooding doesn't improve anyone's odds.
 - Every event needs a little proof of work, which slows spam.

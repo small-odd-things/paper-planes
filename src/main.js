@@ -20,6 +20,7 @@ const hour = params.has('hour') ? Math.min(24, Math.max(0, Number(params.get('ho
 
 // ---- The scene ---------------------------------------------------------------
 
+const tripText = {};
 const scene = new Scene($('scene'), {
   hour,
   onColours: ({ wall }, s) => {
@@ -31,7 +32,7 @@ const scene = new Scene($('scene'), {
   onTrip: (kind) => {
     document.body.classList.toggle('away', !!kind);
     $('trip').hidden = !kind;
-    if (kind) $('trip').firstElementChild.textContent = kind === 'depart' ? 'Looking for a balcony' : 'A plane is on its way to you';
+    if (kind) $('trip').firstElementChild.textContent = tripText[kind];
   },
 });
 
@@ -75,8 +76,7 @@ function onLanding(ev) {
   const id = sky.tag(ev, 'e');
   if (!id || ev.pubkey === (planes.get(id)?.pubkey ?? null)) return;
   if (!landings.has(id)) landings.set(id, new Map());
-  const old = landings.get(id).get(ev.pubkey);
-  if (!old || ev.created_at > old.created_at || (ev.created_at === old.created_at && ev.content === 'released')) landings.get(id).set(ev.pubkey, ev);
+  landings.get(id).set(ev.pubkey, ev);
   const mine = state.sent.find((s) => s.id === id);
   if (mine && ev.pubkey !== me && !mine.landed) {
     mine.landed = true;
@@ -149,19 +149,21 @@ function ago(at) {
   return `${n} ${unit}${n > 1 ? 's' : ''} ago`;
 }
 
+const latest = (t) => t.messages.at(-1) ?? { from: 'them', text: t.planeText, at: t.at };
+
 function refreshLetters() {
-  const threads = Object.entries(state.threads).sort(([, a], [, b]) => b.messages.at(-1).at - a.messages.at(-1).at);
+  const threads = Object.entries(state.threads).sort(([, a], [, b]) => latest(b).at - latest(a).at);
   const unread = threads.reduce((n, [, t]) => n + t.unread, 0);
   $('badge').hidden = !unread;
   $('badge').textContent = unread;
 
   $('threads').replaceChildren(...(threads.length ? threads.map(([key, t]) => {
-    const last = t.messages.at(-1), b = make('button', t.unread ? 'item new' : 'item');
+    const last = latest(t), b = make('button', t.unread ? 'item new' : 'item');
     b.append(make('b', '', last.hidden ? 'Hidden by the filter' : last.text),
-      make('span', '', t.unread ? 'New letter' : `${last.from === 'me' ? 'You wrote' : 'They wrote'} ${ago(last.at)}`));
+      make('span', '', t.unread ? 'New letter' : !t.messages.length ? 'Waiting for your reply' : `${last.from === 'me' ? 'You wrote' : 'They wrote'} ${ago(last.at)}`));
     b.onclick = () => showThread(key);
     return b;
-  }) : [make('p', 'small', 'No letters yet. They start when someone writes back.')]));
+  }) : [make('p', 'small', 'No letters yet. Planes you open are kept here.')]));
 
   $('sent').replaceChildren(...(state.sent.length ? state.sent.toReversed().slice(0, 30).map((s) => {
     const d = make('div', 'item');
@@ -234,6 +236,7 @@ async function arrive() {
   }
   if (next.kind === 'letter' && !state.threads[next.key]?.unread) return schedule(500);
   visit = next;
+  tripText.arrive = next.kind === 'letter' ? 'A reply is on its way to you' : 'A plane is on its way to you';
   await scene.land();
   $('landed').firstElementChild.textContent = next.kind === 'letter' ? 'A letter came back. Open it' : 'A plane landed. Open it';
   $('landed').hidden = false;
@@ -247,6 +250,11 @@ function clearLedge() {
 }
 
 $('landed').onclick = async () => {
+  if (visit.kind === 'plane' && sky.isHeld(landings.get(visit.ev.id))) {
+    clearLedge();
+    schedule(3000);
+    return toast('Someone else picked this one up first. Another may be along soon.');
+  }
   if (visit.kind === 'letter') {
     const { key } = visit;
     clearLedge();
@@ -256,7 +264,7 @@ $('landed').onclick = async () => {
   $('read-title').textContent = welcome ? 'This one came with the balcony' : 'From a stranger';
   $('read-text').textContent = welcome ? WELCOME : sanitize(visit.ev.content);
   $('reply-open').hidden = $('read-block').hidden = welcome;
-  $('let-go').textContent = welcome ? 'Put it away' : 'Let it fly on';
+  $('later').textContent = welcome ? 'Put it away' : 'Reply later';
   $('reply').hidden = true;
   $('reply').querySelector('textarea').value = $('reply').querySelector('.note').textContent = '';
   $('read-actions').hidden = false;
@@ -264,21 +272,21 @@ $('landed').onclick = async () => {
   $('read').showModal();
   $('read-text').focus();
   if (welcome) { state.welcomed = true; save(); return; }
-  if (!state.seen[visit.ev.id]) {
-    state.seen[visit.ev.id] = sky.now();
-    save();
-    const { ev } = visit;
-    net.publish(await sky.makeLanding(sk, ev, 'opened'));
-  }
+  // Kept from the moment it's opened, so closing the page doesn't lose it.
+  const { ev } = visit;
+  state.seen[ev.id] = sky.now();
+  state.threads[keyOf(ev.id, ev.pubkey)] = { plane: ev.id, peer: ev.pubkey, planeText: sanitize(ev.content), mine: false, unread: 0, at: sky.now(), messages: [] };
+  save();
+  refreshLetters();
+  net.publish(await sky.makeLanding(sk, ev));
 };
 
-$('let-go').onclick = async () => {
-  const { kind, ev } = visit;
-  if (kind === 'welcome') { $('read').close(); return clearLedge(); }
-  await fold($('read'));
-  $('landed').hidden = true;
-  sky.makeLanding(sk, ev, 'released').then((l) => { onLanding(l); net.publish(l); });
-  await scene.leave();
+// Closing without answering keeps the plane in Letters.
+let leaving = false;
+$('later').onclick = () => $('read').close();
+$('read').onclose = () => {
+  if (!visit || leaving) return;
+  if (visit.kind === 'plane') toast('It’s in your Letters whenever you want to answer.');
   clearLedge();
 };
 
@@ -349,21 +357,23 @@ writer($('write').querySelector('form'), 'plane', async (text) => {
   launching = ev.id;
   if (!await net.publish(ev)) return false;
   state.sent.push({ id: ev.id, text, at: ev.created_at });
+  state.seen[ev.id] = ev.created_at; // never land on my own balcony
   save();
-  return { after: async () => { await fold($('write')); await scene.throwPlane(); launching = null; onPlane(ev); refreshLetters(); } };
+  return { after: async () => { tripText.depart = 'Looking for a balcony'; await fold($('write')); await scene.throwPlane(); launching = null; onPlane(ev); refreshLetters(); } };
 });
 
 writer($('reply'), 'reply', async (text) => {
   const { ev } = visit;
-  const thread = { plane: ev.id, peer: ev.pubkey, planeText: sanitize(ev.content), mine: false, unread: 0, messages: [] };
-  if (!await sendLetter(thread, text)) return false;
+  if (!await sendLetter(state.threads[keyOf(ev.id, ev.pubkey)], text)) return false;
   return { after: async () => {
+    leaving = true;
+    tripText.depart = 'Your reply is on its way';
     await fold($('read'));
     $('landed').hidden = true;
     refreshLetters();
     await scene.leave();
+    leaving = false;
     clearLedge();
-    toast('Your reply is on its way.');
   } };
 });
 
@@ -386,7 +396,7 @@ function confirmed(button, question, act) {
     setTimeout(() => disarm(button), 4000);
   };
 }
-confirmed($('read-block'), 'Block for good?', () => { $('read').close(); block(visit.ev.pubkey); clearLedge(); });
+confirmed($('read-block'), 'Block for good?', () => { block(visit.ev.pubkey); clearLedge(); $('read').close(); });
 confirmed($('thread-block'), 'Block for good?', () => { block(state.threads[openThread].peer); showList(); });
 confirmed($('erase'), 'Erase letters and key?', erase);
 
@@ -399,10 +409,13 @@ $('open-letters').onclick = () => { showList(); $('letters').showModal(); };
 $('thread-back').onclick = showList;
 $('letters').onclose = () => { openThread = null; };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
+// A stray tap or Escape shouldn't throw away a half-written reply.
+const drafting = (d) => d === $('read') && !$('reply').hidden && $('reply').querySelector('textarea').value.trim();
+$('read').oncancel = (e) => { if (drafting($('read'))) e.preventDefault(); };
 document.querySelectorAll('dialog:not(#intro)').forEach((d) => {
   d.addEventListener('pointerdown', (e) => {
     const r = d.getBoundingClientRect();
-    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) && !drafting(d)) d.close();
   });
 });
 

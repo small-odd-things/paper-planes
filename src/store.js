@@ -28,7 +28,8 @@ export function save() {
 // Another tab changed something: take its version, but keep the same objects.
 globalThis.addEventListener?.('storage', (e) => {
   if (e.key !== KEY) return;
-  if (!e.newValue) return location.reload();
+  // A different key means this tab would be writing as somebody else.
+  if (!e.newValue || read().sk !== state.sk) return location.reload();
   Object.assign(state, read());
 });
 

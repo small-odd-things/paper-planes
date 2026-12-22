@@ -28,7 +28,7 @@ test('picking a plane', () => {
   assert.deepEqual(got({ seen: { 2: 1 } }), ['4']);
   assert.deepEqual(got({ blocked: ['x', 'z'] }), [undefined]);
   assert.deepEqual(got({ landings: new Map([['2', new Map([['q', { content: 'opened' }]])]]) }), ['4']);
-  assert.deepEqual(got({ landings: new Map([['2', new Map([['q', { content: 'released' }]])]]) }), ['2', '4']);
+  assert.deepEqual(got({ landings: new Map([['2', new Map([['q', { content: 'released' }]])]]) }), ['4'], 'no second flight');
 });
 
 test('flooding does not improve the odds', () => {
@@ -47,4 +47,6 @@ test('a conversation opens only when the thrower writes back', () => {
   assert.ok(p.accepts(t(true)));
   assert.ok(!p.accepts(t(true, 'them')));
   assert.ok(p.accepts(t(true, 'them', 'me')));
+  assert.ok(!p.accepts(t(false)), 'the thrower cannot write to a reader who has not answered');
+  assert.ok(p.accepts(t(false, 'me')));
 });
